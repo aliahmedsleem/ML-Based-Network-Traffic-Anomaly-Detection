@@ -1,7 +1,11 @@
 from flask import Flask, jsonify
+from .database import initialize
+from .records import records
 
 def create_app():
     app = Flask(__name__)
+    initialize()
+    app.register_blueprint(records)
 
     @app.get("/api/health")
     def health():
