@@ -1,7 +1,9 @@
 """Shared directional IP packet metadata; not CICFlowMeter-compatible."""
 from scapy.all import IP, IPv6, TCP, UDP, ICMP
 
-SCHEMA_VERSION = "directional-ip-v1"
+from .flow_contract import DIRECTIONAL_SCHEMA
+
+SCHEMA_VERSION = DIRECTIONAL_SCHEMA
 
 def packet_features(packet):
     ip = packet.getlayer(IP)
