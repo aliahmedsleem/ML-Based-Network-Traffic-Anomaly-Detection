@@ -2,6 +2,7 @@ from flask import Blueprint, jsonify
 from sqlalchemy import select, func
 from .database import Session
 from .models import Sensor, Flow, Alert
+from .sensor_api import SensorCredential
 
 records = Blueprint("records", __name__, url_prefix="/api")
 
@@ -21,7 +22,7 @@ def overview():
 @records.get("/sensors")
 def sensors():
     with Session() as db:
-        return jsonify(items=[serialize(x) for x in db.scalars(select(Sensor).order_by(Sensor.id.desc()).limit(200))])
+        return jsonify(items=[dict(serialize(x), credential_active=active is not None) for x,active in db.execute(select(Sensor,SensorCredential.sensor_id).outerjoin(SensorCredential,SensorCredential.sensor_id==Sensor.id).order_by(Sensor.id.desc()).limit(200))])
 
 @records.get("/flows")
 def flows():
