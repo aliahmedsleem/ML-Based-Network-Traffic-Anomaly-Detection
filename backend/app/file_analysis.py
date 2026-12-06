@@ -8,6 +8,8 @@ from tempfile import TemporaryDirectory
 from flask import Blueprint, request, jsonify
 from scapy.all import PcapReader, IP, IPv6, TCP, UDP, ICMP
 
+from .features import packet_features
+
 analysis_api = Blueprint("file_analysis", __name__, url_prefix="/api/files")
 MAX_BYTES = 32 * 1024 * 1024
 MAX_ROWS = 200000
@@ -56,12 +58,10 @@ def pcap_rows(path):
         for index, packet in enumerate(reader):
             if index >= MAX_ROWS:
                 raise ValueError("Packet limit exceeded")
-            ip = packet.getlayer(IP) or packet.getlayer(IPv6)
-            if ip is None:
+            features = packet_features(packet)
+            if features is None:
                 continue
-            transport = packet.getlayer(TCP) or packet.getlayer(UDP)
-            protocol = "TCP" if TCP in packet else "UDP" if UDP in packet else "ICMP" if ICMP in packet else "OTHER"
-            key = (str(ip.src), str(ip.dst), protocol, int(transport.sport) if transport else 0, int(transport.dport) if transport else 0)
+            key, size = features
             ts = float(packet.time)
             if not math.isfinite(ts):
                 raise ValueError("Invalid packet timestamp")
@@ -69,7 +69,7 @@ def pcap_rows(path):
                 raise ValueError("Distinct flow limit exceeded")
             v = flows.setdefault(key, [0, 0, ts, ts])
             v[0] += 1
-            v[1] += len(bytes(ip))
+            v[1] += size
             v[2] = min(v[2], ts)
             v[3] = max(v[3], ts)
     for key, v in flows.items():
