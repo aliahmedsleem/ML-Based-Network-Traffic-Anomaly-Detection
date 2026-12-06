@@ -9,6 +9,7 @@ from .analytics import analytics_api
 from .auth import auth_api, configure_auth
 from .security import security_api
 from .alert_review import alert_api
+from .report_api import report_api
 
 def create_app():
     app = Flask(__name__)
@@ -16,6 +17,7 @@ def create_app():
     app.register_blueprint(auth_api)
     app.register_blueprint(security_api)
     app.register_blueprint(alert_api)
+    app.register_blueprint(report_api)
     initialize()
     app.register_blueprint(records)
     app.register_blueprint(capture_api)
