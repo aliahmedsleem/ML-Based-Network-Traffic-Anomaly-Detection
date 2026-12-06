@@ -1,0 +1,2 @@
+# Network analytics
+GET /api/analytics/summary?hours=24 supports 1, 6, 24 and 168 hours. Aggregates stored directional flow records by ingestion timestamp, with 12 time buckets and top ten groups by bytes. GET /api/analytics/export exports latest 10,000 stored flows independently of selected time range. No attack inference or offline transient file results included. Keep localhost-only until authentication is implemented. No performance benchmarks yet.
