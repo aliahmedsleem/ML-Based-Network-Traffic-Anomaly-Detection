@@ -10,3 +10,7 @@ artifacts/*
 !artifacts/README.md
 *.pcap
 *.pcapng
+
+*.db
+*.db-wal
+*.db-shm
