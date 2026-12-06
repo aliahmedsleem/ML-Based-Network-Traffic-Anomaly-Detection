@@ -1,11 +1,13 @@
 from flask import Flask, jsonify
 from .database import initialize
 from .records import records
+from .capture_api import capture_api
 
 def create_app():
     app = Flask(__name__)
     initialize()
     app.register_blueprint(records)
+    app.register_blueprint(capture_api)
 
     @app.get("/api/health")
     def health():
