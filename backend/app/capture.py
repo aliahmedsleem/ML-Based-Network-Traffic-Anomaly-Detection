@@ -1,4 +1,4 @@
-from threading import Lock
+from threading import Lock, Thread, Event
 from time import monotonic
 from scapy.all import AsyncSniffer, IP, IPv6, TCP, UDP, ICMP, get_if_list
 from .database import Session
@@ -12,6 +12,21 @@ class CaptureEngine:
         self.interface = None
         self.flows = {}
         self.error = None
+        self.shutdown = Event()
+        self.worker = None
+        self.dropped_packets = 0
+
+    def periodic_flush(self):
+        shutdown = self.shutdown
+        while not shutdown.wait(5):
+            with self.lifecycle:
+                if shutdown.is_set():
+                    return
+                try:
+                    self.flush()
+                    self.error = None
+                except Exception:
+                    self.error = 'Periodic storage failed; retrying'
 
     def packet(self, packet):
         ip = packet.getlayer(IP) or packet.getlayer(IPv6)
@@ -23,6 +38,7 @@ class CaptureEngine:
         now = monotonic()
         with self.lock:
             if key not in self.flows and len(self.flows) >= 10000:
+                self.dropped_packets += 1
                 return
             value = self.flows.setdefault(key, [0, 0, now, now])
             value[0] += 1
@@ -62,6 +78,9 @@ class CaptureEngine:
             self.sniffer = AsyncSniffer(iface=interface, store=False, prn=self.packet)
             try:
                 self.sniffer.start()
+                self.shutdown = Event()
+                self.worker = Thread(target=self.periodic_flush, daemon=True)
+                self.worker.start()
             except Exception:
                 self.sniffer = None
                 self.interface = None
@@ -69,6 +88,7 @@ class CaptureEngine:
 
     def stop(self):
         with self.lifecycle:
+            self.shutdown.set()
             if self.sniffer is not None:
                 try:
                     if self.sniffer.running:
@@ -83,6 +103,6 @@ class CaptureEngine:
     def status(self):
         with self.lifecycle:
             with self.lock:
-                return {"running": bool(self.sniffer and self.sniffer.running), "interface": self.interface, "buffered_flows": len(self.flows), "error": self.error}
+                return {"running": bool(self.sniffer and self.sniffer.running), "interface": self.interface, "buffered_flows": len(self.flows), "error": self.error, "dropped_packets": self.dropped_packets}
 
 capture = CaptureEngine()
