@@ -3,6 +3,7 @@ from .database import initialize
 from .records import records
 from .capture_api import capture_api
 from .file_analysis import analysis_api
+from .ml_api import ml_api
 
 def create_app():
     app = Flask(__name__)
@@ -10,6 +11,7 @@ def create_app():
     app.register_blueprint(records)
     app.register_blueprint(capture_api)
     app.register_blueprint(analysis_api)
+    app.register_blueprint(ml_api)
     app.config['MAX_CONTENT_LENGTH'] = 34 * 1024 * 1024
 
     @app.get("/api/health")
