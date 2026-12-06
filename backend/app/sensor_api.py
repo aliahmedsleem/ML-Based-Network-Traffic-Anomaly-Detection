@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from .database import Session, Base
 from .models import Sensor, Flow
+from .security import AuditEvent
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import ForeignKey, String
 
@@ -39,6 +40,7 @@ def register():
             db.flush()
             sid = sensor.id
             db.add(SensorCredential(sensor_id=sid, digest=digest(token)))
+            db.add(AuditEvent(action='sensor_register', outcome='success'))
         return jsonify(id=sid, token=token), 201
     except IntegrityError:
         return jsonify(error="Sensor name already registered"), 409
@@ -81,3 +83,29 @@ def ingest(sid):
             db.add(Flow(sensor_id=sid, **item))
         sensor.last_seen = datetime.now(timezone.utc)
         return jsonify(accepted=len(validated))
+
+@sensor_api.post("/<int:sid>/revoke")
+def revoke(sid):
+    with Session.begin() as db:
+        sensor = db.get(Sensor, sid)
+        if not sensor:
+            return jsonify(error="Sensor not found"), 404
+        credential = db.get(SensorCredential, sid)
+        if credential:
+            db.delete(credential)
+        db.add(AuditEvent(action="sensor_revoke", outcome="success"))
+    return jsonify(ok=True)
+
+@sensor_api.post("/<int:sid>/rotate")
+def rotate(sid):
+    token = secrets.token_urlsafe(32)
+    with Session.begin() as db:
+        if not db.get(Sensor, sid):
+            return jsonify(error="Sensor not found"), 404
+        credential = db.get(SensorCredential, sid)
+        if credential:
+            credential.digest = digest(token)
+        else:
+            db.add(SensorCredential(sensor_id=sid, digest=digest(token)))
+        db.add(AuditEvent(action="sensor_rotate", outcome="success"))
+    return jsonify(id=sid, token=token)
