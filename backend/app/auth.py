@@ -5,6 +5,8 @@ from datetime import timedelta
 from flask import Blueprint, jsonify, request, session
 from werkzeug.security import check_password_hash
 
+from .security import audit, allow_login
+
 auth_api = Blueprint("auth", __name__, url_prefix="/api/auth")
 
 def configure_auth(app):
@@ -36,9 +38,13 @@ def login():
     password_hash = os.environ.get("NETGUARD_PASSWORD_HASH")
     if not password_hash:
         return jsonify(error="Administrator password is not configured"), 503
+    if not allow_login(request.remote_addr or "unknown"):
+        return jsonify(error="Too many login attempts"), 429, {"Retry-After":"300"}
     body = request.get_json(silent=True)
     if not isinstance(body,dict) or body.get("username") != "admin" or not isinstance(body.get("password"),str) or len(body["password"]) > 1024 or not check_password_hash(password_hash,body["password"]):
+        audit("login", "denied")
         return jsonify(error="Invalid credentials"), 401
+    audit("login", "success")
     session.clear()
     session.permanent = True
     session["user"] = "admin"
@@ -51,5 +57,6 @@ def status():
 
 @auth_api.post("/logout")
 def logout():
+    audit("logout", "success")
     session.clear()
     return jsonify(ok=True)
