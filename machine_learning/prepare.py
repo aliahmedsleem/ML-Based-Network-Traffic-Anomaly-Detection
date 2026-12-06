@@ -6,6 +6,7 @@ from pathlib import Path
 import pandas as pd
 import numpy as np
 
+SCHEMA_VERSION = "cic-forward-v1"
 FEATURES = ["destination_port", "packets", "bytes_total", "duration_seconds"]
 MAPPING = {"Destination Port": "destination_port", "Total Fwd Packets": "packets",
            "Total Length of Fwd Packets": "bytes_total", "Flow Duration": "duration_seconds"}
@@ -32,6 +33,7 @@ def prepare(source, output):
                 data = data.loc[valid].copy()
                 data["label"] = (labels.loc[valid].str.upper() != "BENIGN").astype(int)
                 data["source_group"] = str(path.relative_to(source))
+                data["feature_schema"] = SCHEMA_VERSION
                 data.to_csv(temporary, mode="a" if count else "w", header=not count, index=False)
                 count += len(data)
         if not count:
