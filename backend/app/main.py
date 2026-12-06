@@ -6,9 +6,12 @@ from .file_analysis import analysis_api
 from .ml_api import ml_api
 from .sensor_api import sensor_api
 from .analytics import analytics_api
+from .auth import auth_api, configure_auth
 
 def create_app():
     app = Flask(__name__)
+    configure_auth(app)
+    app.register_blueprint(auth_api)
     initialize()
     app.register_blueprint(records)
     app.register_blueprint(capture_api)
