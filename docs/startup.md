@@ -1,0 +1,4 @@
+# Local Windows startup
+From repository root, create backend/.venv using Python 3.12 and install backend/requirements.txt. Run npm install in frontend. Generate the password hash with backend/scripts/password_hash.py using the backend virtual environment. Set NETGUARD_PASSWORD_HASH and NETGUARD_SESSION_SECRET in the current PowerShell session (use a securely generated secret). Optionally set NETGUARD_ADMIN_TOKEN and DATABASE_URL. See docs/auth.md. The .env file is not automatically loaded.
+Run ./start.ps1 from the same PowerShell session. Local HTTP only; do not expose the development servers publicly. Stop capture before stopping services to reduce buffered data loss. The launcher forcibly stops child processes on cleanup; graceful shutdown is not guaranteed.
+Settings is read-only, exposes configuration flags but never secret values. No deployment or runtime testing has been performed.
