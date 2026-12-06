@@ -1,6 +1,7 @@
 from threading import Lock, Thread, Event
 from time import monotonic
 from scapy.all import AsyncSniffer, IP, IPv6, TCP, UDP, ICMP, get_if_list
+from .features import packet_features
 from .database import Session
 from .models import Flow
 
@@ -29,12 +30,10 @@ class CaptureEngine:
                     self.error = 'Periodic storage failed; retrying'
 
     def packet(self, packet):
-        ip = packet.getlayer(IP) or packet.getlayer(IPv6)
-        if ip is None:
+        features = packet_features(packet)
+        if features is None:
             return
-        transport = packet.getlayer(TCP) or packet.getlayer(UDP)
-        protocol = "TCP" if TCP in packet else "UDP" if UDP in packet else "ICMP" if ICMP in packet else "OTHER"
-        key = (str(ip.src), str(ip.dst), protocol, int(transport.sport) if transport else 0, int(transport.dport) if transport else 0)
+        key, size = features
         now = monotonic()
         with self.lock:
             if key not in self.flows and len(self.flows) >= 10000:
@@ -42,7 +41,7 @@ class CaptureEngine:
                 return
             value = self.flows.setdefault(key, [0, 0, now, now])
             value[0] += 1
-            value[1] += len(bytes(ip))
+            value[1] += size
             value[3] = now
 
     def flush(self):
